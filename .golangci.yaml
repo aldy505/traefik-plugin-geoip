@@ -30,7 +30,7 @@ linters-settings:
       Main:
         allow:
           - $gostd
-          - github.com/d4interactive/traefikgeoip
+          - github.com/aldy505/traefik-plugin-geoip
           #- github.com/IncSW/geoip2
 
 linters:

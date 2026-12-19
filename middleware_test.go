@@ -8,8 +8,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	mw "github.com/d4interactive/traefikgeoip"
-	lmw "github.com/d4interactive/traefikgeoip/lib"
+	mw "github.com/aldy505/traefik-plugin-geoip"
+	lmw "github.com/aldy505/traefik-plugin-geoip/lib"
 )
 
 const (

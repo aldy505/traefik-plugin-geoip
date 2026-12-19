@@ -12,4 +12,27 @@ on:
       - main
 jobs:
   build:
-    uses: traefik-plugins/workflows/.github/workflows/build.yaml@main
+    name: Build
+    runs-on: ubuntu-latest
+    env:
+      GOLANGCI_LINT_VERSION: v1.62.2
+      YAEGI_VERSION: v0.16.3
+      GOFUMPT_VERSION: v0.7.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 10
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: wagoid/commitlint-github-action@v6
+      - uses: golangci/golangci-lint-action@v6
+        with:
+          version: ${{ env.GOLANGCI_LINT_VERSION }}
+      - name: setup yaegi
+        run: go install github.com/traefik/yaegi/cmd/yaegi@${YAEGI_VERSION}
+      - name: setup gofumpt
+        run: go install mvdan.cc/gofumpt@${GOFUMPT_VERSION}
+      - uses: extractions/setup-just@v2
+      - name: test
+        run: just test

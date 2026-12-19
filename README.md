@@ -34,13 +34,13 @@ services:
       - "--providers.docker=true"
       - "--providers.docker.exposedbydefault=false"
       - "--entryPoints.web.address=:80"
-      - "--experimental.localPlugins.traefikgeoip.moduleName=github.com/d4interactive/traefikgeoip"
+      - "--experimental.localPlugins.traefikgeoip.moduleName=github.com/aldy505/traefik-plugin-geoip"
     ports:
       - "80:80"
       - "8080:8080"
     volumes:
       - "/var/run/docker.sock:/var/run/docker.sock:ro"
-      - "../.:/plugins-local/src/github.com/d4interactive/traefikgeoip"
+      - "../.:/plugins-local/src/github.com/aldy505/traefik-plugin-geoip"
       - geoipupdate_data:/usr/share/GeoIP
     networks:
       - traefikgeoip_example
@@ -116,7 +116,7 @@ The following snippet should be added to `values.yaml`:
 experimental:
   plugins:
     geoip2:
-      moduleName: github.com/d4interactive/traefikgeoip
+      moduleName: github.com/aldy505/traefik-plugin-geoip
       version: v0.22.0
 deployment:
   additionalVolumes:
@@ -132,7 +132,7 @@ deployment:
         - "/bin/sh"
         - "-ce"
         - |
-          wget -P /tmp https://raw.githubusercontent.com/d4interactive/traefikgeoip/main/geolite2.tgz
+          wget -P /tmp https://raw.githubusercontent.com/aldy505/traefik-plugin-geoip/main/geolite2.tgz
           tar --directory /tmp/geoip2 -xvzf /tmp/geolite2.tgz
 additionalVolumeMounts:
   - name: geoip2
@@ -150,28 +150,116 @@ metadata:
 spec:
   plugin:
     geoip2:
-      dbPath: "/geoip2/GeoLite2-City.mmdb"
+      cityDbPath: "/geoip2/GeoLite2-City.mmdb"
 ```
 
 ## Configuration
 
-The plugin currently supports the following configuration settings:
+The middleware is configured with the options below. All paths are paths
+**inside the Traefik container**, not on the host.
 
-Name | Description
----- | ----
-cityDbPath | Container path to City GeoIP database.
-countryDbPath | Container path to Country GeoIP database.
-asnDbPath | Container path to ASN GeoIP database.
-preferXForwardedForHeader | Should `X-Forwarded-For` header be used to extract IP address. Default `false`.
-ipHeader | Alternate Header of IP. Default `""`.
-failInError | Not start plugin in error. Default `false`.
-debug | Debug messages: false. Default `false`.
-iso88591 | Encode in ISO-8859-1; Default: `false`.
+Name | Type | Default | Description
+---- | ---- | ------- | ----
+`cityDbPath` | string | `""` | Path to a MaxMind **City** database (`GeoLite2-City.mmdb` / `GeoIP2-City.mmdb`). Enables the full city lookup: country, region, city, coordinates, accuracy radius, geohash and postal code.
+`countryDbPath` | string | `""` | Path to a MaxMind **Country** database. Enables a country-only lookup (country name and ISO code). Ignored when `cityDbPath` is set.
+`asnDbPath` | string | `""` | Path to a MaxMind **ASN** database. Adds the ASN number and organization headers. Can be combined with either `cityDbPath` or `countryDbPath`.
+`lightMode` | bool | `false` | Emit a reduced set of headers. Only has an effect when a City database is configured: the country/region **names**, geohash and postal code are omitted and only codes, city, coordinates and accuracy radius are written.
+`ipHeader` | string | `""` | Read the client IP from this request header instead of the connection. Takes precedence over `preferXForwardedForHeader` and `RemoteAddr`. Use only when Traefik is behind a trusted proxy that sets the header.
+`preferXForwardedForHeader` | bool | `false` | If no `ipHeader` is set, use the **first** address of `X-Forwarded-For` as the client IP. Otherwise the IP is taken from `RemoteAddr`.
+`failInError` | bool | `false` | If a configured database cannot be opened, stop the Traefik process (`log.Fatalf`) instead of degrading. Use with care: this takes down the whole proxy, not just this middleware.
+`debug` | bool | `false` | Log lookup failures (unknown IP, missing database record) to Traefik's log.
+`iso88591` | bool | `false` | Decode names from the database as ISO-8859-1 and write them to headers in that encoding instead of UTF-8. Only needed for legacy downstream services; leave `false` otherwise.
 
+### Database selection
+
+- `cityDbPath` and `countryDbPath` are mutually exclusive in practice: if both
+  are set, the City database wins and the Country database is ignored. Use one
+  of them.
+- `asnDbPath` is independent and is layered on top of whichever geographic
+  database is selected.
+- At least one database must be provided for any GeoIP header to be emitted.
+  With **no** database configured, the middleware is a no-op and sets no
+  headers. If a configured database fails to open and `failInError` is
+  `false`, the middleware still runs but only sets `GeoIP-IPAddress`.
+- If **any** configured database fails to open, no lookup is performed at all
+  (city/country and ASN are initialized together), unless `failInError` is
+  `true`, in which case Traefik exits.
+
+### Emitted headers
+
+`GeoIP-IPAddress` is always set (for the database-backed middlewares) and
+contains the IP that was looked up. The remaining headers depend on the
+databases in use:
+
+Header | Mode | Value
+------ | ---- | -----
+`GeoIP-IPAddress` | all | Client IP used for the lookup.
+`X-Country-Name` | city, country | Country name in English.
+`X-Country-Code` | city, country | ISO 3166-1 alpha-2 country code.
+`X-Region` | city | Region/state name in English (full mode only).
+`X-Region-Code` | city | Region/state ISO code.
+`X-City` | city | City name in English.
+`X-Latitude` | city | Latitude.
+`X-Longitude` | city | Longitude.
+`GeoIP-Accuracy-Radius` | city | Accuracy radius in **meters**.
+`GeoIP-Geohash` | city | 12-character geohash of the coordinates (full mode only).
+`GeoIP-Postal-Code` | city | Postal code (full mode only).
+`GeoIP-ASN-System-Number` | ASN | Autonomous system number.
+`GeoIP-ASN-Organization` | ASN | Autonomous system organization.
+
+Fields that cannot be resolved are set to `XX`.
+
+### Example
+
+```yaml
+# Static configuration (traefik.yml or command line)
+experimental:
+  plugins:
+    geoip:
+      moduleName: github.com/aldy505/traefik-plugin-geoip
+      version: vX.Y.Z
+```
+
+```yaml
+# Dynamic configuration
+http:
+  middlewares:
+    geoip:
+      plugin:
+        geoip:
+          cityDbPath: /geoip/GeoLite2-City.mmdb
+          asnDbPath: /geoip/GeoLite2-ASN.mmdb
+          # ipHeader: X-Real-IP
+          # preferXForwardedForHeader: true
+          # lightMode: true
+          # debug: true
+```
+
+With this setup the backend receives the `X-*` / `GeoIP-*` headers listed
+above for every request routed through the middleware.
+
+
+## Publishing to the Traefik Plugin Catalog
+
+The catalog polls public GitHub repositories daily and only lists plugins that
+meet the [creation requirements](https://plugins.traefik.io/create):
+
+- the repository is **not** a GitHub fork — detach/import the code into a
+  standalone repository before submitting;
+- the `traefik-plugin` topic is set on the repository;
+- a `.traefik.yml` manifest exists at the repository root with a valid
+  `import` path and a runnable `testData` block;
+- a valid `go.mod` exists at the repository root (this module's path is
+  `github.com/aldy505/traefik-plugin-geoip`);
+- the release is versioned with a git tag (e.g. `v0.23.0`) — the catalog
+  fetches sources through the Go module proxy, so no tag means no release;
+- dependencies are vendored and committed (this plugin vendors its MaxMind
+  readers under `geoip2/` and `geoip2_iso88591/`, so there is nothing to
+  download at runtime).
 
 ## Development
 
-Install Go, golangci-lint, yaegi and just
+Install Go (1.23 or newer), golangci-lint, yaegi and just
 
 ```sh
 brew install go golangci-lint just

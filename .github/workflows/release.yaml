@@ -1,6 +1,23 @@
 name: Release
 on:
   workflow_dispatch: {}
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
 jobs:
   release:
-    uses: traefik-plugins/workflows/.github/workflows/release.yaml@main
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - uses: wagoid/commitlint-github-action@v6
+      - uses: bahmutov/npm-install@v1
+      - run: npx semantic-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

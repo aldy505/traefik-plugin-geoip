@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"os"
 
-	lib "github.com/d4interactive/traefikgeoip/lib"
+	lib "github.com/aldy505/traefik-plugin-geoip/lib"
 )
 
 // ResetLookup reset lookup function.

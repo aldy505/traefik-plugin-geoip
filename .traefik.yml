@@ -1,5 +1,5 @@
 type: middleware
-import: github.com/d4interactive/traefikgeoip
+import: github.com/aldy505/traefik-plugin-geoip
 
 name: traefikgeoip
 displayName: GeoIP

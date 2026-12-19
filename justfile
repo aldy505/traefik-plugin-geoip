@@ -34,7 +34,7 @@ test-yaegi: && _clean-yaegi
   set -euox
 
   TMP=$(mktemp -d yaegi.XXXXXX -p /tmp)
-  WRK="${TMP}/go/src/github.com/thiagotognoli"
+  WRK="${TMP}/go/src/github.com/aldy505"
   mkdir -p ${WRK}
   ln -s `pwd` "${WRK}"
   cd "${WRK}/$(basename `pwd`)"

@@ -7,7 +7,7 @@ cd $basePath
 [[ -e "$basePath/dist" ]] && rm -rf "$basePath/dist"
 
 
-path="dist/plugins-local/src/github.com/d4interactive/traefikgeoip"
+path="dist/plugins-local/src/github.com/aldy505/traefik-plugin-geoip"
 
 mkdir -p "$path"
 cp go.mod go.sum .traefik.yml middleware.go "$path"

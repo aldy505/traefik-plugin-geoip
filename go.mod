@@ -1,3 +1,3 @@
-module github.com/d4interactive/traefikgeoip
+module github.com/aldy505/traefik-plugin-geoip
 
-go 1.19
+go 1.23
