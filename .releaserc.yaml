@@ -11,7 +11,7 @@ plugins:
   -
     - "@semantic-release/git"
     - assets: []
-      messsage: false
+      message: false
   -
     - "@semantic-release/github"
     - successComment: false

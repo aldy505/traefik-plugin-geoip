@@ -1,7 +1,10 @@
 {
   "devDependencies": {
-    "@commitlint/config-conventional": "^17.4.0",
-    "@semantic-release/git": "^10.0.1",
-    "semantic-release": "^20.1.0"
+    "@commitlint/config-conventional": "^21.3.0",
+    "@semantic-release/git": "^11.0.1",
+    "semantic-release": "^25.0.9"
+  },
+  "overrides": {
+    "@semantic-release/npm": "file:./utils/semantic-release-npm-stub"
   }
 }
