@@ -1,5 +1,6 @@
 type: middleware
 import: github.com/aldy505/traefik-plugin-geoip
+basePkg: traefikgeoip
 
 name: traefikgeoip
 displayName: GeoIP
